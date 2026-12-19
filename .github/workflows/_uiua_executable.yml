@@ -14,16 +14,24 @@ jobs:
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Read uiua version from Cargo.toml
+      - name: Read uiua version from Cargo.lock
         id: uiua
         shell: bash
         run: |
           set -euo pipefail
-          VERSION=$(grep -oE 'uiua = .*version = "[^"]+"' Cargo.toml \
-            | sed -E 's/.*version = "([^"]+)".*/\1/' \
-            | head -n 1)
+          VERSION=$(awk '
+            /^\[\[package\]\]$/ { in_block=1; is_uiua=0; next }
+            in_block && /^name = "uiua"$/ { is_uiua=1; next }
+            is_uiua && /^version = "/ {
+              sub(/^version = "/, "")
+              sub(/"$/, "")
+              print
+              exit
+            }
+          ' Cargo.lock)
+
           if [[ -z "$VERSION" ]]; then
-            echo "Could not determine uiua version from Cargo.toml" >&2
+            echo "Could not determine uiua version from Cargo.lock" >&2
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
